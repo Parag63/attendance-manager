@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard — AttendX{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+
+{% block content %}
+<div class="dashboard-grid">
+    <!-- Stat Cards -->
+    <div class="stat-card stat-card-students" id="stat-students">
+        <div class="stat-icon">👤</div>
+        <div class="stat-info">
+            <span class="stat-number" data-count="{{ total_students }}">{{ total_students }}</span>
+            <span class="stat-label">Total Students</span>
+        </div>
+        <div class="stat-glow"></div>
+    </div>
+
+    <div class="stat-card stat-card-subjects" id="stat-subjects">
+        <div class="stat-icon">📚</div>
+        <div class="stat-info">
+            <span class="stat-number" data-count="{{ total_subjects }}">{{ total_subjects }}</span>
+            <span class="stat-label">Total Subjects</span>
+        </div>
+        <div class="stat-glow"></div>
+    </div>
+
+    <div class="stat-card stat-card-enrollments" id="stat-enrollments">
+        <div class="stat-icon">📋</div>
+        <div class="stat-info">
+            <span class="stat-number" data-count="{{ total_enrollments }}">{{ total_enrollments }}</span>
+            <span class="stat-label">Enrollments</span>
+        </div>
+        <div class="stat-glow"></div>
+    </div>
+
+    <div class="stat-card stat-card-attendance" id="stat-attendance">
+        <div class="stat-icon">✅</div>
+        <div class="stat-info">
+            <span class="stat-number" data-count="{{ total_attendance }}">{{ total_attendance }}</span>
+            <span class="stat-label">Attendance Records</span>
+        </div>
+        <div class="stat-glow"></div>
+    </div>
+</div>
+
+<!-- Department Breakdown -->
+<div class="glass-card" id="dept-breakdown-card">
+    <h3 class="card-title">Department Overview</h3>
+    <div class="table-wrapper">
+        <table class="data-table" id="dept-table">
+            <thead>
+                <tr>
+                    <th>Department</th>
+                    <th>Students</th>
+                    <th>Subjects</th>
+                    <th>Enrollments</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for dept in dept_stats %}
+                <tr>
+                    <td>
+                        <span class="dept-badge dept-{{ dept.code|lower }}">{{ dept.code }}</span>
+                    </td>
+                    <td>{{ dept.students }}</td>
+                    <td>{{ dept.subjects }}</td>
+                    <td>{{ dept.enrollments }}</td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="4" class="empty-state">No data yet. Start by adding students and subjects.</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- Quick Actions -->
+<div class="glass-card" id="quick-actions-card">
+    <h3 class="card-title">Quick Actions</h3>
+    <div class="quick-actions-grid">
+        <a href="/students/" class="quick-action-btn" id="qa-add-student">
+            <span class="qa-icon">➕👤</span>
+            <span class="qa-label">Add Student</span>
+        </a>
+        <a href="/subjects/" class="quick-action-btn" id="qa-add-subject">
+            <span class="qa-icon">➕📚</span>
+            <span class="qa-label">Add Subject</span>
+        </a>
+        <a href="/enrollment/" class="quick-action-btn" id="qa-enroll">
+            <span class="qa-icon">📋✏️</span>
+            <span class="qa-label">Enroll Students</span>
+        </a>
+        <a href="/attendance/" class="quick-action-btn" id="qa-attendance">
+            <span class="qa-icon">✅📝</span>
+            <span class="qa-label">Mark Attendance</span>
+        </a>
+        <a href="/reports/" class="quick-action-btn" id="qa-reports">
+            <span class="qa-icon">📈📊</span>
+            <span class="qa-label">View Reports</span>
+        </a>
+    </div>
+</div>
+{% endblock %}

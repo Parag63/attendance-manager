@@ -1,0 +1,127 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Student Attendance Management System — Track students, subjects, enrollment, and attendance with ease.">
+    <title>{% block title %}Attendance Manager{% endblock %}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{% static 'css/style.css' %}">
+</head>
+<body>
+    <!-- Sidebar Navigation -->
+    <nav class="sidebar" id="sidebar">
+        <div class="sidebar-header">
+            <div class="logo-icon">🎓</div>
+            <h1 class="logo-text">AttendX</h1>
+        </div>
+
+        <div class="nav-links">
+            <a href="/" class="nav-link {% if active_page == 'dashboard' %}active{% endif %}" id="nav-dashboard">
+                <span class="nav-icon">📊</span>
+                <span class="nav-label">Dashboard</span>
+            </a>
+            <a href="/students/" class="nav-link {% if active_page == 'students' %}active{% endif %}" id="nav-students">
+                <span class="nav-icon">👤</span>
+                <span class="nav-label">Students</span>
+            </a>
+            <a href="/subjects/" class="nav-link {% if active_page == 'subjects' %}active{% endif %}" id="nav-subjects">
+                <span class="nav-icon">📚</span>
+                <span class="nav-label">Subjects</span>
+            </a>
+            <a href="/enrollment/" class="nav-link {% if active_page == 'enrollment' %}active{% endif %}" id="nav-enrollment">
+                <span class="nav-icon">📋</span>
+                <span class="nav-label">Enrollment</span>
+            </a>
+            <a href="/attendance/" class="nav-link {% if active_page == 'attendance' %}active{% endif %}" id="nav-attendance">
+                <span class="nav-icon">✅</span>
+                <span class="nav-label">Attendance</span>
+            </a>
+            <a href="/reports/" class="nav-link {% if active_page == 'reports' %}active{% endif %}" id="nav-reports">
+                <span class="nav-icon">📈</span>
+                <span class="nav-label">Reports</span>
+            </a>
+            {% if is_admin %}
+            <a href="/admin/" class="nav-link" id="nav-admin" target="_blank">
+                <span class="nav-icon">⚙️</span>
+                <span class="nav-label">Django Admin</span>
+            </a>
+            {% endif %}
+        </div>
+
+        <div class="sidebar-footer">
+            {% if request.user.is_authenticated %}
+            <div class="user-profile-sidebar">
+                <div class="user-avatar">
+                    {{ request.user.username|slice:":1"|upper }}
+                </div>
+                <div class="user-details">
+                    <span class="user-name">{{ request.user.username }}</span>
+                    <span class="role-badge role-{{ user_role }}">{{ user_role }}</span>
+                </div>
+            </div>
+            <form method="post" action="{% url 'logout' %}" style="width: 100%;">
+                {% csrf_token %}
+                <button type="submit" class="logout-link">
+                    <span class="nav-icon">🚪</span>
+                    <span class="nav-label">Logout</span>
+                </button>
+            </form>
+            {% endif %}
+            <div class="sidebar-date" style="margin-top: 10px;">
+                <span class="nav-icon">📅</span>
+                <span class="nav-label">{{ today|default:"" }}</span>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content Area -->
+    <main class="main-content" id="main-content">
+        <!-- Top bar -->
+        <header class="top-bar">
+            <button class="menu-toggle" id="menu-toggle" aria-label="Toggle menu">
+                <span></span><span></span><span></span>
+            </button>
+            <h2 class="page-title">{% block page_title %}Dashboard{% endblock %}</h2>
+            <div class="top-bar-right">
+                <div class="top-bar-user">
+                    <span class="today-badge">{{ today|default:"" }}</span>
+                    {% if request.user.is_authenticated %}
+                    <span class="today-badge" style="text-transform: capitalize;">{{ request.user.username }} ({{ user_role }})</span>
+                    <form method="post" action="{% url 'logout' %}" style="display: inline;">
+                        {% csrf_token %}
+                        <button type="submit" class="top-bar-logout" title="Log Out">🚪</button>
+                    </form>
+                    {% endif %}
+                </div>
+            </div>
+        </header>
+
+        <!-- Toast messages -->
+        {% if messages %}
+        <div class="toast-container" id="toast-container">
+            {% for message in messages %}
+            <div class="toast toast-{{ message.tags }}" data-auto-dismiss="5000">
+                <div class="toast-icon">
+                    {% if message.tags == 'success' %}✅{% elif message.tags == 'error' %}❌{% elif message.tags == 'warning' %}⚠️{% else %}ℹ️{% endif %}
+                </div>
+                <div class="toast-message">{{ message }}</div>
+                <button class="toast-close" onclick="this.parentElement.remove()">×</button>
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        <!-- Page content -->
+        <div class="content-area">
+            {% block content %}{% endblock %}
+        </div>
+    </main>
+
+    <script src="{% static 'js/app.js' %}"></script>
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

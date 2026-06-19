@@ -1,0 +1,215 @@
+{% extends "base.html" %}
+
+{% block title %}Enrollment — AttendX{% endblock %}
+{% block page_title %}Enrollment Management{% endblock %}
+
+{% block content %}
+<div class="page-grid">
+    <!-- Enrollment Form -->
+    <div class="glass-card full-width" id="enrollment-card">
+        <h3 class="card-title">
+            <span class="title-icon">📋</span>
+            Enroll Students into Subjects
+        </h3>
+
+        <!-- Filter Controls -->
+        <div class="filter-bar" id="enrollment-filter-bar">
+            <div class="filter-group">
+                <label for="enroll-dept-select">Department</label>
+                <select class="form-select filter-select" id="enroll-dept-select">
+                    {% for code, label in departments %}
+                    <option value="{{ code }}">{{ code }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="filter-group">
+                <label for="enroll-sem-select">Semester</label>
+                <select class="form-select filter-select" id="enroll-sem-select">
+                    {% for code, label in semesters %}
+                    <option value="{{ code }}">{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <button type="button" class="btn btn-accent" id="enroll-load-btn" onclick="loadEnrollmentData()">
+                <span class="btn-icon">🔄</span> Load
+            </button>
+        </div>
+
+        <!-- Subject Selection -->
+        <div class="form-group" style="margin-top: 1rem;">
+            <label for="enroll-subject-select">Select Subject</label>
+            <select class="form-select" id="enroll-subject-select" onchange="loadEnrolledStudents()">
+                <option value="">— Load data first —</option>
+            </select>
+        </div>
+
+        <!-- Status -->
+        <div class="status-label" id="enrollment-status">Select department & semester and click Load</div>
+
+        <!-- Student list + Enroll form -->
+        <form method="post" action="/enrollment/" id="enrollment-form">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="enroll">
+            <input type="hidden" name="subject_id" id="enroll-subject-id" value="">
+
+            <div class="student-select-list" id="student-select-list">
+                <!-- Populated by JS -->
+                <div class="empty-state-box">
+                    <span class="empty-icon">👆</span>
+                    <p>Load department & semester to see students</p>
+                </div>
+            </div>
+
+            <div class="form-actions" id="enroll-actions" style="display:none;">
+                <button type="button" class="btn btn-secondary" onclick="selectAllStudents()">Select All</button>
+                <button type="button" class="btn btn-secondary" onclick="deselectAllStudents()">Deselect All</button>
+                <button type="submit" class="btn btn-primary" id="enroll-submit-btn">
+                    <span class="btn-icon">📋</span> Enroll Selected Students
+                </button>
+            </div>
+        </form>
+    </div>
+
+    {% if is_admin %}
+    <!-- CSV Upload -->
+    <div class="glass-card full-width" id="upload-enrollment-card">
+        <h3 class="card-title">
+            <span class="title-icon">📤</span>
+            CSV Upload Enrollment
+        </h3>
+        <p class="help-text">Required columns: <code>Department</code>, <code>Semester</code>, <code>Roll Number</code>, <code>Name</code>, <code>Subject Name</code>, <code>Subject Code</code></p>
+        <form method="post" enctype="multipart/form-data" action="/enrollment/" class="upload-form" id="upload-enrollment-form">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="upload_csv">
+            <div class="file-upload-area" id="enrollment-drop-zone">
+                <span class="upload-icon">📁</span>
+                <span class="upload-text">Choose a CSV file or drag & drop</span>
+                {{ upload_form.csv_file }}
+            </div>
+            <button type="submit" class="btn btn-secondary" id="upload-enrollment-btn">
+                <span class="btn-icon">⬆️</span> Upload Enrollment
+            </button>
+        </form>
+    </div>
+    {% endif %}
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    function loadEnrollmentData() {
+        const dept = document.getElementById('enroll-dept-select').value;
+        const sem = document.getElementById('enroll-sem-select').value;
+
+        // Load subjects
+        fetch(`/api/subjects/?department=${dept}&semester=${sem}`)
+            .then(r => r.json())
+            .then(data => {
+                const subjectSelect = document.getElementById('enroll-subject-select');
+                subjectSelect.innerHTML = '';
+                if (data.subjects.length === 0) {
+                    subjectSelect.innerHTML = '<option value="">No subjects found</option>';
+                } else {
+                    data.subjects.forEach(s => {
+                        const opt = document.createElement('option');
+                        opt.value = s.id;
+                        opt.textContent = `${s.code} — ${s.name}`;
+                        subjectSelect.appendChild(opt);
+                    });
+                }
+                loadEnrolledStudents();
+            });
+
+        // Load students
+        fetch(`/api/students/?department=${dept}&semester=${sem}`)
+            .then(r => r.json())
+            .then(data => {
+                const list = document.getElementById('student-select-list');
+                const actions = document.getElementById('enroll-actions');
+
+                if (data.students.length === 0) {
+                    list.innerHTML = `<div class="empty-state-box"><span class="empty-icon">📭</span><p>No students found</p></div>`;
+                    actions.style.display = 'none';
+                    return;
+                }
+
+                list.innerHTML = '';
+                data.students.forEach(s => {
+                    const item = document.createElement('label');
+                    item.className = 'student-checkbox-item';
+                    item.innerHTML = `
+                        <input type="checkbox" name="student_ids" value="${s.id}" class="student-check">
+                        <span class="check-roll">${s.roll_number}</span>
+                        <span class="check-name">${s.name}</span>
+                    `;
+                    list.appendChild(item);
+                });
+                actions.style.display = 'flex';
+
+                document.getElementById('enrollment-status').textContent =
+                    `Loaded ${data.students.length} student(s)`;
+
+                // Check enrolled status
+                loadEnrolledStudents();
+            });
+    }
+
+    function loadEnrolledStudents() {
+        const subjectId = document.getElementById('enroll-subject-select').value;
+        document.getElementById('enroll-subject-id').value = subjectId;
+
+        if (!subjectId) return;
+
+        const subjectSelect = document.getElementById('enroll-subject-select');
+        const subjectText = subjectSelect.options[subjectSelect.selectedIndex]?.textContent || '';
+        const subjectCode = subjectText.split(' — ')[0] || subjectText;
+
+        fetch(`/api/enrolled/?subject_id=${subjectId}`)
+            .then(r => r.json())
+            .then(data => {
+                const enrolledIds = new Set(data.enrolled.map(e => String(e.student_id)));
+                const enrolledMap = {};
+                data.enrolled.forEach(e => { enrolledMap[String(e.student_id)] = e; });
+
+                const checkboxes = document.querySelectorAll('.student-check');
+                checkboxes.forEach(cb => {
+                    const item = cb.closest('.student-checkbox-item');
+                    if (enrolledIds.has(cb.value)) {
+                        const enrollment = enrolledMap[cb.value];
+                        item.classList.add('already-enrolled');
+                        cb.disabled = true;
+                        cb.checked = false;
+                        // Add unenroll button if not already there
+                        if (!item.querySelector('.btn-unenroll')) {
+                            const btn = document.createElement('button');
+                            btn.type = 'button';
+                            btn.className = 'btn-icon-only btn-unenroll';
+                            btn.title = 'Unenroll';
+                            btn.textContent = '🗑️';
+                            btn.style.marginLeft = 'auto';
+                            btn.onclick = () => openUnenrollModal(
+                                enrollment.enrollment_id,
+                                enrollment.name,
+                                subjectCode
+                            );
+                            item.appendChild(btn);
+                        }
+                    } else {
+                        item.classList.remove('already-enrolled');
+                        cb.disabled = false;
+                        const existingBtn = item.querySelector('.btn-unenroll');
+                        if (existingBtn) existingBtn.remove();
+                    }
+                });
+            });
+    }
+
+    function selectAllStudents() {
+        document.querySelectorAll('.student-check:not(:disabled)').forEach(cb => cb.checked = true);
+    }
+    function deselectAllStudents() {
+        document.querySelectorAll('.student-check:not(:disabled)').forEach(cb => cb.checked = false);
+    }
+</script>
+{% endblock %}

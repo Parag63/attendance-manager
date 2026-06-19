@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+
+{% block title %}Students — AttendX{% endblock %}
+{% block page_title %}Student Management{% endblock %}
+
+{% block content %}
+{% if is_admin %}
+<div class="page-grid">
+    <!-- Add Student Form -->
+    <div class="glass-card" id="add-student-card">
+        <h3 class="card-title">
+            <span class="title-icon">➕</span>
+            Add Student
+        </h3>
+        <form method="post" action="/students/?department={{ filter_dept }}&semester={{ filter_sem }}" class="entry-form" id="add-student-form">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="add_student">
+            <div class="form-grid">
+                <div class="form-group">
+                    <label for="student-name-input">Student Name</label>
+                    {{ form.name }}
+                </div>
+                <div class="form-group">
+                    <label for="student-roll-input">Roll Number</label>
+                    {{ form.roll_number }}
+                </div>
+                <div class="form-group">
+                    <label for="student-semester-select">Semester</label>
+                    {{ form.semester }}
+                </div>
+                <div class="form-group">
+                    <label for="student-department-select">Department</label>
+                    {{ form.department }}
+                </div>
+            </div>
+            <button type="submit" class="btn btn-primary" id="add-student-btn">
+                <span class="btn-icon">➕</span> Add Student
+            </button>
+        </form>
+    </div>
+
+    <!-- CSV Upload -->
+    <div class="glass-card" id="upload-student-card">
+        <h3 class="card-title">
+            <span class="title-icon">📤</span>
+            CSV Upload
+        </h3>
+        <p class="help-text">Required columns: <code>Name</code>, <code>Roll Number</code>, <code>Semester</code>, <code>Department</code></p>
+        <form method="post" enctype="multipart/form-data" action="/students/?department={{ filter_dept }}&semester={{ filter_sem }}" class="upload-form" id="upload-student-form">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="upload_csv">
+            <div class="file-upload-area" id="student-drop-zone">
+                <span class="upload-icon">📁</span>
+                <span class="upload-text">Choose a CSV file or drag & drop</span>
+                {{ upload_form.csv_file }}
+            </div>
+            <button type="submit" class="btn btn-secondary" id="upload-student-btn">
+                <span class="btn-icon">⬆️</span> Upload Students
+            </button>
+        </form>
+    </div>
+</div>
+{% endif %}
+
+<!-- View Students -->
+<div class="glass-card" id="view-students-card">
+    <h3 class="card-title">
+        <span class="title-icon">📋</span>
+        View Students
+    </h3>
+    <form method="get" action="/students/" class="filter-bar" id="student-filter-form">
+        <div class="filter-group">
+            <label>Department</label>
+            {{ filter_form.department }}
+        </div>
+        <div class="filter-group">
+            <label>Semester</label>
+            {{ filter_form.semester }}
+        </div>
+        <button type="submit" class="btn btn-accent" id="load-students-btn">
+            <span class="btn-icon">🔍</span> Load
+        </button>
+    </form>
+
+    {% if students %}
+    <div class="table-wrapper">
+        <table class="data-table" id="students-table">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Name</th>
+                    <th>Roll Number</th>
+                    <th>Semester</th>
+                    <th>Department</th>
+                    {% if is_admin %}
+                    <th>Actions</th>
+                    {% endif %}
+                </tr>
+            </thead>
+            <tbody>
+                {% for student in students %}
+                <tr class="table-row-animate" style="animation-delay: {{ forloop.counter0 }}00ms">
+                    <td>{{ forloop.counter }}</td>
+                    <td class="name-cell">{{ student.name }}</td>
+                    <td><span class="roll-badge">{{ student.roll_number }}</span></td>
+                    <td>{{ student.semester }}</td>
+                    <td><span class="dept-badge dept-{{ student.department|lower }}">{{ student.department }}</span></td>
+                    {% if is_admin %}
+                    <td>
+                        <div class="row-actions">
+                            <button class="btn-icon-only btn-edit" title="Edit" onclick="openEditStudentModal({{ student.id }})">✏️</button>
+                            <button class="btn-icon-only btn-delete" title="Delete" onclick="openDeleteStudentModal({{ student.id }}, '{{ student.name|escapejs }}')">🗑️</button>
+                        </div>
+                    </td>
+                    {% endif %}
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    <div class="table-footer">
+        <span class="record-count">{{ students|length }} student(s) found</span>
+    </div>
+    {% elif filter_dept and filter_sem %}
+    <div class="empty-state-box">
+        <span class="empty-icon">📭</span>
+        <p>No students found for {{ filter_dept }} — Semester {{ filter_sem }}</p>
+    </div>
+    {% else %}
+    <div class="empty-state-box">
+        <span class="empty-icon">👆</span>
+        <p>Select a department and semester, then click Load</p>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

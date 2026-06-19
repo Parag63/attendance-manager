@@ -1,0 +1,333 @@
+{% extends "base.html" %}
+
+{% block title %}Attendance — AttendX{% endblock %}
+{% block page_title %}Mark Attendance{% endblock %}
+
+{% block content %}
+<div class="glass-card full-width" id="attendance-card">
+    <h3 class="card-title">
+        <span class="title-icon">✅</span>
+        Mark Attendance — {{ today }}
+    </h3>
+
+    <!-- Filter Controls -->
+    <div class="filter-bar" id="attendance-filter-bar">
+        <div class="filter-group">
+            <label for="att-dept-select">Department</label>
+            <select class="form-select filter-select" id="att-dept-select">
+                {% for code, label in departments %}
+                <option value="{{ code }}">{{ code }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="filter-group">
+            <label for="att-sem-select">Semester</label>
+            <select class="form-select filter-select" id="att-sem-select">
+                {% for code, label in semesters %}
+                <option value="{{ code }}">{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <button type="button" class="btn btn-accent" id="att-load-subjects-btn" onclick="loadAttSubjects()">
+            <span class="btn-icon">🔄</span> Load Subjects
+        </button>
+    </div>
+
+    <!-- Subject Selection -->
+    <div class="filter-bar" style="margin-top: 0.5rem;">
+        <div class="filter-group" style="flex: 1;">
+            <label for="att-subject-select">Subject</label>
+            <select class="form-select" id="att-subject-select">
+                <option value="">— Load subjects first —</option>
+            </select>
+        </div>
+        <button type="button" class="btn btn-accent" id="att-load-students-btn" onclick="loadAttStudents()">
+            <span class="btn-icon">👥</span> Load Students
+        </button>
+    </div>
+
+    <!-- Attendance Form -->
+    <form method="post" action="/attendance/" id="attendance-form">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="save_attendance">
+        <input type="hidden" name="subject_id" id="att-subject-id" value="">
+
+        <div class="filter-bar" style="margin-top: 0.5rem;">
+            <div class="filter-group">
+                <label for="att-period-select">Period</label>
+                <select class="form-select" id="att-period-select" name="period">
+                    {% for p in periods %}
+                    <option value="{{ p }}">Period {{ p }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+        </div>
+
+        <!-- Bulk actions -->
+        <div class="form-actions attendance-bulk-actions" id="att-bulk-actions" style="display:none;">
+            <button type="button" class="btn btn-success" onclick="markAllPresent()">
+                <span class="btn-icon">✅</span> Mark All Present
+            </button>
+            <button type="button" class="btn btn-danger" onclick="markAllAbsent()">
+                <span class="btn-icon">❌</span> Mark All Absent
+            </button>
+        </div>
+
+        <!-- Student attendance checklist -->
+        <div class="attendance-list" id="attendance-list">
+            <div class="empty-state-box">
+                <span class="empty-icon">👆</span>
+                <p>Load subjects and then load students to start marking attendance</p>
+            </div>
+        </div>
+
+        <div class="form-actions" id="att-save-actions" style="display:none;">
+            <button type="submit" class="btn btn-primary btn-large" id="save-attendance-btn">
+                <span class="btn-icon">💾</span> Save Attendance
+            </button>
+        </div>
+    </form>
+</div>
+
+<!-- Edit Past Attendance -->
+<div class="glass-card full-width" id="edit-attendance-card" style="margin-top: 20px;">
+    <h3 class="card-title">
+        <span class="title-icon">📝</span>
+        Edit Past Attendance
+    </h3>
+
+    <div class="filter-bar" id="past-att-filter-bar">
+        <div class="filter-group">
+            <label for="past-dept-select">Department</label>
+            <select class="form-select filter-select" id="past-dept-select">
+                {% for code, label in departments %}
+                <option value="{{ code }}">{{ code }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="filter-group">
+            <label for="past-sem-select">Semester</label>
+            <select class="form-select filter-select" id="past-sem-select">
+                {% for code, label in semesters %}
+                <option value="{{ code }}">{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <button type="button" class="btn btn-accent" onclick="loadPastSubjects()">
+            <span class="btn-icon">🔄</span> Load Subjects
+        </button>
+    </div>
+
+    <div class="filter-bar" style="margin-top: 0.5rem;">
+        <div class="filter-group" style="flex:1;">
+            <label for="past-subject-select">Subject</label>
+            <select class="form-select" id="past-subject-select">
+                <option value="">— Load subjects first —</option>
+            </select>
+        </div>
+        <div class="filter-group">
+            <label for="past-date-input">Date</label>
+            <input type="date" class="form-input" id="past-date-input" value="{{ today|date:'Y-m-d' }}">
+        </div>
+        <div class="filter-group">
+            <label for="past-period-select">Period</label>
+            <select class="form-select" id="past-period-select">
+                <option value="">All</option>
+                {% for p in periods %}
+                <option value="{{ p }}">Period {{ p }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <button type="button" class="btn btn-primary" onclick="loadPastAttendance()">
+            <span class="btn-icon">🔍</span> Search
+        </button>
+    </div>
+
+    <div id="past-attendance-list" style="margin-top: 1rem;">
+        <div class="empty-state-box">
+            <span class="empty-icon">📝</span>
+            <p>Select filters and click Search to view past attendance records</p>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    function loadAttSubjects() {
+        const dept = document.getElementById('att-dept-select').value;
+        const sem = document.getElementById('att-sem-select').value;
+
+        fetch(`/api/subjects/?department=${dept}&semester=${sem}`)
+            .then(r => r.json())
+            .then(data => {
+                const select = document.getElementById('att-subject-select');
+                select.innerHTML = '';
+                if (data.subjects.length === 0) {
+                    select.innerHTML = '<option value="">No subjects found</option>';
+                } else {
+                    data.subjects.forEach(s => {
+                        const opt = document.createElement('option');
+                        opt.value = s.id;
+                        opt.textContent = `${s.code} — ${s.name}`;
+                        select.appendChild(opt);
+                    });
+                }
+            });
+    }
+
+    function loadAttStudents() {
+        const subjectId = document.getElementById('att-subject-select').value;
+        document.getElementById('att-subject-id').value = subjectId;
+
+        if (!subjectId) {
+            alert('Please select a subject first.');
+            return;
+        }
+
+        fetch(`/api/enrolled/?subject_id=${subjectId}`)
+            .then(r => r.json())
+            .then(data => {
+                const list = document.getElementById('attendance-list');
+                const bulkActions = document.getElementById('att-bulk-actions');
+                const saveActions = document.getElementById('att-save-actions');
+
+                if (data.enrolled.length === 0) {
+                    list.innerHTML = `<div class="empty-state-box"><span class="empty-icon">📭</span><p>No students enrolled in this subject</p></div>`;
+                    bulkActions.style.display = 'none';
+                    saveActions.style.display = 'none';
+                    return;
+                }
+
+                // Build header
+                let html = `
+                    <div class="att-header">
+                        <span class="att-col-roll">Roll Number</span>
+                        <span class="att-col-name">Name</span>
+                        <span class="att-col-status">Status</span>
+                    </div>
+                `;
+
+                data.enrolled.forEach((e, i) => {
+                    html += `
+                        <div class="att-row" style="animation-delay: ${i * 50}ms">
+                            <span class="att-col-roll">
+                                <span class="roll-badge">${e.roll_number}</span>
+                            </span>
+                            <span class="att-col-name">${e.name}</span>
+                            <span class="att-col-status">
+                                <label class="toggle-switch">
+                                    <input type="hidden" name="status_${e.enrollment_id}" value="Absent">
+                                    <input type="checkbox" name="status_${e.enrollment_id}" value="Present" checked class="att-toggle" data-enrollment-id="${e.enrollment_id}">
+                                    <span class="toggle-slider"></span>
+                                    <span class="toggle-label-present">Present</span>
+                                    <span class="toggle-label-absent">Absent</span>
+                                </label>
+                            </span>
+                        </div>
+                    `;
+                });
+
+                list.innerHTML = html;
+                bulkActions.style.display = 'flex';
+                saveActions.style.display = 'flex';
+            });
+    }
+
+    function markAllPresent() {
+        document.querySelectorAll('.att-toggle').forEach(cb => cb.checked = true);
+    }
+
+    function markAllAbsent() {
+        document.querySelectorAll('.att-toggle').forEach(cb => cb.checked = false);
+    }
+
+    /* ── Past Attendance Functions ── */
+    function loadPastSubjects() {
+        const dept = document.getElementById('past-dept-select').value;
+        const sem = document.getElementById('past-sem-select').value;
+
+        fetch(`/api/subjects/?department=${dept}&semester=${sem}`)
+            .then(r => r.json())
+            .then(data => {
+                const select = document.getElementById('past-subject-select');
+                select.innerHTML = '';
+                if (data.subjects.length === 0) {
+                    select.innerHTML = '<option value="">No subjects found</option>';
+                } else {
+                    data.subjects.forEach(s => {
+                        const opt = document.createElement('option');
+                        opt.value = s.id;
+                        opt.textContent = `${s.code} — ${s.name}`;
+                        select.appendChild(opt);
+                    });
+                }
+            });
+    }
+
+    function loadPastAttendance() {
+        const subjectId = document.getElementById('past-subject-select').value;
+        const attDate = document.getElementById('past-date-input').value;
+        const period = document.getElementById('past-period-select').value;
+
+        if (!subjectId) {
+            alert('Please select a subject first.');
+            return;
+        }
+        if (!attDate) {
+            alert('Please select a date.');
+            return;
+        }
+
+        let url = `/api/attendance/?subject_id=${subjectId}&date=${attDate}`;
+        if (period) url += `&period=${period}`;
+
+        fetch(url)
+            .then(r => r.json())
+            .then(data => {
+                const list = document.getElementById('past-attendance-list');
+
+                if (data.records.length === 0) {
+                    list.innerHTML = `<div class="empty-state-box"><span class="empty-icon">📭</span><p>No attendance records found for this date</p></div>`;
+                    return;
+                }
+
+                let html = `
+                    <div class="att-header" style="grid-template-columns: 100px 1fr 80px 100px 120px;">
+                        <span>Roll No.</span>
+                        <span>Name</span>
+                        <span>Period</span>
+                        <span>Status</span>
+                        <span style="text-align:center;">Actions</span>
+                    </div>
+                `;
+
+                data.records.forEach((r, i) => {
+                    const statusBadge = r.status === 'Present'
+                        ? '<span class="pct-badge pct-good" style="font-size:0.8rem;">Present</span>'
+                        : '<span class="pct-badge pct-danger" style="font-size:0.8rem;">Absent</span>';
+
+                    html += `
+                        <div class="att-row" style="grid-template-columns: 100px 1fr 80px 100px 120px; animation-delay: ${i * 40}ms">
+                            <span><span class="roll-badge">${r.roll_number}</span></span>
+                            <span>${r.student_name}</span>
+                            <span>P${r.period}</span>
+                            <span>${statusBadge}</span>
+                            <span style="text-align:center;">
+                                <div class="row-actions" style="justify-content:center;">
+                                    <button class="btn-icon-only btn-edit" title="Edit Status"
+                                            onclick="openEditAttendanceModal(${r.id}, '${r.student_name.replace(/'/g, "\\'")}', '${r.status}')">✏️</button>
+                                    <button class="btn-icon-only btn-delete" title="Delete"
+                                            onclick="openDeleteAttendanceModal(${r.id}, '${r.student_name.replace(/'/g, "\\'")}')">🗑️</button>
+                                </div>
+                            </span>
+                        </div>
+                    `;
+                });
+
+                html += `<div class="table-footer"><span class="record-count">${data.records.length} record(s) found</span></div>`;
+                list.innerHTML = html;
+            });
+    }
+</script>
+{% endblock %}

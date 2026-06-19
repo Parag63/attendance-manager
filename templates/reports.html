@@ -1,0 +1,487 @@
+{% extends "base.html" %}
+{% load attendance_extras %}
+
+{% block title %}Reports — AttendX{% endblock %}
+{% block page_title %}Attendance Reports{% endblock %}
+
+{% block content %}
+<div class="glass-card full-width" id="reports-card">
+    <h3 class="card-title">
+        <span class="title-icon">📈</span>
+        Generate Attendance Report
+    </h3>
+
+    <!-- Filter Controls -->
+    <div class="filter-bar" id="report-filter-bar">
+        <div class="filter-group">
+            <label for="rpt-dept-select">Department</label>
+            <select class="form-select filter-select" id="rpt-dept-select">
+                {% for code, label in departments %}
+                <option value="{{ code }}">{{ code }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="filter-group">
+            <label for="rpt-sem-select">Semester</label>
+            <select class="form-select filter-select" id="rpt-sem-select">
+                {% for code, label in semesters %}
+                <option value="{{ code }}">{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <button type="button" class="btn btn-accent" id="rpt-load-subjects-btn" onclick="loadReportSubjects()">
+            <span class="btn-icon">🔄</span> Load Subjects
+        </button>
+    </div>
+
+    <div class="filter-bar" style="margin-top: 0.5rem;">
+        <div class="filter-group" style="flex: 1;">
+            <label for="rpt-subject-select">Subject</label>
+            <select class="form-select" id="rpt-subject-select">
+                <option value="">— Load subjects first —</option>
+            </select>
+        </div>
+            <div class="filter-group" style="flex: 1;">
+                <label for="rpt-teacher-name">Teacher Name</label>
+                <input class="form-input" id="rpt-teacher-name" type="text" placeholder="Enter teacher name">
+            </div>
+        <button type="button" class="btn btn-primary" id="generate-report-btn" onclick="generateReport()">
+            <span class="btn-icon">📊</span> Generate Report
+        </button>
+    </div>
+
+    <!-- View Toggle Tabs -->
+    <div class="view-tabs" id="view-tabs" style="display:none; margin-top:1.25rem;">
+        <button class="view-tab active" id="tab-summary" onclick="switchTab('summary')">
+            <span>📋</span> Summary View
+        </button>
+        <button class="view-tab" id="tab-datewise" onclick="switchTab('datewise')">
+            <span>📅</span> Date-wise View
+        </button>
+    </div>
+
+    <!-- Report Content -->
+    <div id="report-content">
+        <div class="empty-state-box">
+            <span class="empty-icon">📊</span>
+            <p>Select a subject and click Generate Report</p>
+        </div>
+    </div>
+
+    <!-- Export button -->
+    <div class="form-actions" id="report-actions" style="display:none;">
+        <a href="#" class="btn btn-secondary" id="export-report-btn">
+            <span class="btn-icon">📥</span> Export as CSV
+        </a>
+    </div>
+</div>
+
+<style>
+/* ── View Tabs ─────────────────────────────────────────── */
+.view-tabs {
+    display: flex;
+    gap: 0.5rem;
+    border-bottom: 2px solid rgba(255,255,255,0.08);
+    padding-bottom: 0;
+}
+.view-tab {
+    background: none;
+    border: none;
+    color: var(--text-muted, #94a3b8);
+    font-size: 0.9rem;
+    font-weight: 500;
+    padding: 0.6rem 1.1rem;
+    cursor: pointer;
+    border-bottom: 3px solid transparent;
+    margin-bottom: -2px;
+    transition: color 0.2s, border-color 0.2s;
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    border-radius: 6px 6px 0 0;
+}
+.view-tab:hover { color: var(--text-primary, #e2e8f0); }
+.view-tab.active {
+    color: var(--accent, #6366f1);
+    border-bottom-color: var(--accent, #6366f1);
+    background: rgba(99,102,241,0.07);
+}
+
+/* ── Date-wise Table ────────────────────────────────────── */
+.datewise-wrapper {
+    overflow-x: auto;
+    margin-top: 1rem;
+    border-radius: 10px;
+    border: 1px solid rgba(255,255,255,0.07);
+}
+.datewise-table {
+    border-collapse: collapse;
+    width: 100%;
+    min-width: 600px;
+    font-size: 0.82rem;
+}
+.datewise-table thead th {
+    background: rgba(99,102,241,0.18);
+    color: #c7d2fe;
+    font-weight: 600;
+    padding: 0.65rem 0.55rem;
+    text-align: center;
+    white-space: nowrap;
+    border-bottom: 2px solid rgba(99,102,241,0.3);
+    position: sticky;
+    top: 0;
+}
+.datewise-table thead th.col-student {
+    text-align: left;
+    padding-left: 1rem;
+    min-width: 160px;
+    position: sticky;
+    left: 0;
+    z-index: 3;
+    background: rgba(30,30,60,0.98);
+}
+.datewise-table thead th.col-roll {
+    text-align: left;
+    min-width: 90px;
+    position: sticky;
+    left: 160px;
+    z-index: 3;
+    background: rgba(30,30,60,0.98);
+}
+.datewise-table tbody tr {
+    transition: background 0.15s;
+}
+.datewise-table tbody tr:hover {
+    background: rgba(99,102,241,0.07);
+}
+.datewise-table tbody td {
+    padding: 0.5rem 0.4rem;
+    text-align: center;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+    color: #cbd5e1;
+}
+.datewise-table tbody td.col-student {
+    text-align: left;
+    padding-left: 1rem;
+    font-weight: 500;
+    color: #e2e8f0;
+    white-space: nowrap;
+    position: sticky;
+    left: 0;
+    background: rgba(15,15,40,0.97);
+    z-index: 1;
+}
+.datewise-table tbody td.col-roll {
+    text-align: left;
+    position: sticky;
+    left: 160px;
+    background: rgba(15,15,40,0.97);
+    z-index: 1;
+}
+.datewise-table tbody td.col-summary {
+    font-weight: 600;
+    font-size: 0.78rem;
+}
+.datewise-table tfoot td {
+    background: rgba(99,102,241,0.10);
+    font-weight: 600;
+    font-size: 0.8rem;
+    color: #a5b4fc;
+    padding: 0.55rem 0.4rem;
+    text-align: center;
+    border-top: 2px solid rgba(99,102,241,0.3);
+}
+.datewise-table tfoot td.col-student,
+.datewise-table tfoot td.col-roll {
+    text-align: left;
+    padding-left: 1rem;
+}
+
+/* Status badges */
+.status-p {
+    display: inline-block;
+    background: rgba(34,197,94,0.18);
+    color: #4ade80;
+    border: 1px solid rgba(34,197,94,0.35);
+    border-radius: 4px;
+    padding: 0.2rem 0.45rem;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+}
+.status-a {
+    display: inline-block;
+    background: rgba(239,68,68,0.15);
+    color: #f87171;
+    border: 1px solid rgba(239,68,68,0.3);
+    border-radius: 4px;
+    padding: 0.2rem 0.45rem;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+}
+.status-none {
+    color: rgba(148,163,184,0.4);
+    font-size: 0.8rem;
+}
+
+/* Date column header rotated */
+.date-col-header {
+    writing-mode: vertical-lr;
+    transform: rotate(180deg);
+    padding: 0.6rem 0.3rem !important;
+    height: 90px;
+    vertical-align: bottom;
+    font-size: 0.75rem;
+    letter-spacing: 0.02em;
+}
+
+/* Date count footer badge */
+.present-count {
+    color: #4ade80;
+    font-weight: 700;
+}
+.absent-count {
+    color: #f87171;
+    font-weight: 700;
+}
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    let currentSubjectId = null;
+    let currentView = 'summary';
+
+    function loadReportSubjects() {
+        const dept = document.getElementById('rpt-dept-select').value;
+        const sem = document.getElementById('rpt-sem-select').value;
+
+        fetch(`/api/subjects/?department=${dept}&semester=${sem}`)
+            .then(r => r.json())
+            .then(data => {
+                const select = document.getElementById('rpt-subject-select');
+                select.innerHTML = '';
+                if (data.subjects.length === 0) {
+                    select.innerHTML = '<option value="">No subjects found</option>';
+                } else {
+                    data.subjects.forEach(s => {
+                        const opt = document.createElement('option');
+                        opt.value = s.id;
+                        opt.textContent = `${s.code} — ${s.name}`;
+                        select.appendChild(opt);
+                    });
+                }
+            });
+    }
+
+    function generateReport() {
+        const subjectId = document.getElementById('rpt-subject-select').value;
+        if (!subjectId) {
+            alert('Please select a subject.');
+            return;
+        }
+        const teacherNameInput = document.getElementById('rpt-teacher-name');
+        const teacherName = teacherNameInput.value.trim();
+        if (!teacherName) {
+            alert('Please enter the teacher name before exporting.');
+            teacherNameInput.focus();
+            return;
+        }
+        currentSubjectId = subjectId;
+        // Load both views in parallel
+        Promise.all([
+            fetch(`/api/report/?subject_id=${subjectId}`).then(r => r.json()),
+            fetch(`/api/report-dates/?subject_id=${subjectId}`).then(r => r.json()),
+        ]).then(([summaryData, dateData]) => {
+            window._summaryData = summaryData;
+            window._dateData = dateData;
+
+            document.getElementById('view-tabs').style.display = 'flex';
+            switchTab(currentView);
+
+            const exportBtn = document.getElementById('export-report-btn');
+                const teacherParam = encodeURIComponent(teacherName);
+                exportBtn.href = `/reports/export/?subject_id=${subjectId}&teacher=${teacherParam}`;
+            document.getElementById('report-actions').style.display = 'flex';
+        });
+    }
+
+    function switchTab(tab) {
+        currentView = tab;
+        document.getElementById('tab-summary').classList.toggle('active', tab === 'summary');
+        document.getElementById('tab-datewise').classList.toggle('active', tab === 'datewise');
+
+        if (tab === 'summary') {
+            renderSummary(window._summaryData);
+        } else {
+            renderDatewise(window._dateData);
+        }
+    }
+
+    /* ── Summary View ───────────────────────────────────── */
+    function renderSummary(data) {
+        const content = document.getElementById('report-content');
+
+        if (!data || data.report.length === 0) {
+            content.innerHTML = `<div class="empty-state-box"><span class="empty-icon">📭</span><p>No attendance data found for this subject</p></div>`;
+            return;
+        }
+
+        let html = `
+            <div class="report-header-info">
+                <span class="report-subject-badge">${data.subject_code}</span>
+                <span class="report-subject-name">${data.subject_name}</span>
+            </div>
+            <div class="table-wrapper">
+                <table class="data-table" id="report-table">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Name</th>
+                            <th>Roll Number</th>
+                            <th>Classes Held</th>
+                            <th>Classes Attended</th>
+                            <th>Attendance %</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+        `;
+
+        data.report.forEach((r, i) => {
+            const pct = r.percentage !== null ? r.percentage.toFixed(1) + '%' : 'N/A';
+            let pctClass = 'pct-na';
+            if (r.percentage !== null) {
+                if (r.percentage >= 75) pctClass = 'pct-good';
+                else if (r.percentage >= 50) pctClass = 'pct-warn';
+                else pctClass = 'pct-danger';
+            }
+            html += `
+                <tr class="table-row-animate" style="animation-delay: ${i * 60}ms">
+                    <td>${i + 1}</td>
+                    <td class="name-cell">${r.name}</td>
+                    <td><span class="roll-badge">${r.roll_number}</span></td>
+                    <td>${r.classes_held}</td>
+                    <td>${r.classes_attended}</td>
+                    <td><span class="pct-badge ${pctClass}">${pct}</span></td>
+                </tr>
+            `;
+        });
+
+        html += '</tbody></table></div>';
+        content.innerHTML = html;
+    }
+
+    /* ── Date-wise View ─────────────────────────────────── */
+    function renderDatewise(data) {
+        const content = document.getElementById('report-content');
+
+        if (!data || data.dates.length === 0) {
+            content.innerHTML = `<div class="empty-state-box"><span class="empty-icon">📭</span><p>No attendance records found for this subject</p></div>`;
+            return;
+        }
+
+        const dates = data.dates;   // [{date: "2025-01-10", period: 1, key: "2025-01-10|1"}, ...]
+        const students = data.students;
+
+        /* Format dates for display: "10 Jan\n2025" style */
+        function fmtDate(session) {
+            const d = new Date(session.date + 'T00:00:00');
+            const day = d.getDate().toString().padStart(2, '0');
+            const mon = d.toLocaleString('en-GB', { month: 'short' });
+            const yr  = d.getFullYear();
+            return `${day} ${mon}<br><span style="font-size:0.68rem;opacity:0.7;">${yr}</span><br><span style="font-size:0.68rem;opacity:0.7;">P${session.period}</span>`;
+        }
+
+        /* Footer: present / absent count per date */
+        const presentPerDate = {};
+        const absentPerDate  = {};
+        dates.forEach(s => { presentPerDate[s.key] = 0; absentPerDate[s.key] = 0; });
+        students.forEach(s => {
+            dates.forEach(session => {
+                const st = s.statuses[session.key];
+                if (st === 'Present') presentPerDate[session.key]++;
+                else if (st === 'Absent') absentPerDate[session.key]++;
+            });
+        });
+
+        let html = `
+            <div class="report-header-info" style="margin-bottom:0.75rem;">
+                <span class="report-subject-badge">${data.subject_code}</span>
+                <span class="report-subject-name">${data.subject_name}</span>
+                <span style="margin-left:auto;color:#94a3b8;font-size:0.82rem;">${dates.length} session${dates.length !== 1 ? 's' : ''} recorded</span>
+            </div>
+            <div class="datewise-wrapper">
+                <table class="datewise-table" id="datewise-table">
+                    <thead>
+                        <tr>
+                            <th class="col-student">Student</th>
+                            <th class="col-roll">Roll No.</th>
+        `;
+
+        dates.forEach(session => {
+            html += `<th class="date-col-header">${fmtDate(session)}</th>`;
+        });
+        html += `
+                            <th>Total</th>
+                            <th>Present</th>
+                            <th>%</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+        `;
+
+        students.forEach((s, i) => {
+            const pct = s.percentage !== null ? s.percentage.toFixed(1) + '%' : 'N/A';
+            let pctClass = 'pct-na';
+            if (s.percentage !== null) {
+                if (s.percentage >= 75) pctClass = 'pct-good';
+                else if (s.percentage >= 50) pctClass = 'pct-warn';
+                else pctClass = 'pct-danger';
+            }
+
+            html += `
+                <tr class="table-row-animate" style="animation-delay:${i * 50}ms">
+                    <td class="col-student">${s.name}</td>
+                    <td class="col-roll"><span class="roll-badge">${s.roll_number}</span></td>
+            `;
+            dates.forEach(session => {
+                const st = s.statuses[session.key];
+                if (st === 'Present') {
+                    html += `<td><span class="status-p">P</span></td>`;
+                } else if (st === 'Absent') {
+                    html += `<td><span class="status-a">A</span></td>`;
+                } else {
+                    html += `<td><span class="status-none">—</span></td>`;
+                }
+            });
+            html += `
+                    <td class="col-summary">${s.total}</td>
+                    <td class="col-summary"><span style="color:#4ade80;">${s.present}</span></td>
+                    <td class="col-summary"><span class="pct-badge ${pctClass}">${pct}</span></td>
+                </tr>
+            `;
+        });
+
+        html += `
+                    </tbody>
+                    <tfoot>
+                        <tr>
+                            <td class="col-student">Class Total</td>
+                            <td class="col-roll"></td>
+        `;
+        dates.forEach(session => {
+            html += `<td><span class="present-count">${presentPerDate[session.key]}P</span> / <span class="absent-count">${absentPerDate[session.key]}A</span></td>`;
+        });
+        html += `
+                            <td></td><td></td><td></td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        `;
+
+        content.innerHTML = html;
+    }
+</script>
+{% endblock %}
